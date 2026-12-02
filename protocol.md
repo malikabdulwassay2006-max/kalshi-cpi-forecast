@@ -20,4 +20,4 @@ Question: do forecasts built from free public macro data match or beat Kalshi's 
    Any change is logged below with the reason and date.
 
 ## Change log
-(none yet)
+2026-12-02: Excluded the Oct 2025 and Nov 2025 releases. The BLS did not publish a comparable one-month CPI change for them because of the federal government shutdown, so there is no forecastable target. Decided before running any forecasts.
