@@ -112,3 +112,19 @@ def test_gap_does_not_drop_later_months(world):
     df = build_features(f)
     for m in ["2024-12-01", "2025-01-01", "2025-02-01"]:
         assert df.loc[pd.Timestamp(m), FEATURES].notna().all()
+
+
+def test_contract_strike_negative_and_broken_template():
+    from cpi_kalshi.parse import contract_strike
+    nan = float("nan")
+    neg = {"strike_type": nan, "ticker": "CPI-22AUG-TN0.4", "title": "Will inflation rise more than -0.4% in August?",
+           "rules_primary": "CPI increases by more than -0.4% in August 2022, then the market resolves to Yes."}
+    assert contract_strike(neg) == -0.4
+    broken = {"strike_type": nan, "ticker": "CPI-21OCT-T0.4",
+              "title": "Will the Consumer Price Index rise more than 0.4% in October 2021?",
+              "rules_primary": "If the CPI increases by more than || percent ||% in October 2021, then the market resolves to Yes."}
+    assert contract_strike(broken) == 0.4
+    assert pd.isna(contract_strike(dict(broken, title="Will CPI rise more than 0.9% in October 2021?")))  # title disagrees
+    pct = dict(broken, ticker="CPI-21OCT-T0.5", rules_primary="If the CPI increases by more than 0.50 percent% in October 2021, then Yes.")
+    assert contract_strike(pct) == 0.5
+    assert pd.isna(contract_strike(dict(neg, ticker="CPI-22AUG-T0.4")))  # sign must match the rules

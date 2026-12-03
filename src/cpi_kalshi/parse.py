@@ -84,14 +84,25 @@ def event_month(event_ticker):
 def contract_strike(row):
     """Strike X for a 'CPI rises more than X%' contract, else NaN.
     New-format contracts: strike_type == 'greater' with floor_strike.
-    Old-format contracts (2021-22) have no structured fields: read X from the ticker suffix (-T0.4) and
-    accept it only if the rules text says 'more than X%' with the same X."""
+    Old-format contracts (2021-22) have no structured fields: read X from the ticker suffix (-T0.4, or -TN0.4
+    for negative) and accept it only if the rules text says 'more than X' with the same X. A few 2021 rules
+    texts have a broken template with no number (e.g. 'more than || percent ||%'); for those the title must say
+    'more than X%' with the same X."""
     import math
     st, fs = row.get("strike_type"), row.get("floor_strike")
     if isinstance(st, str):
         return float(fs) if st == "greater" and not pd.isna(fs) else math.nan
-    t = re.search(r"-T(-?\d+(?:\.\d+)?)$", str(row.get("ticker", "")))
-    r = re.search(r"more than\s+(-?\d+(?:\.\d+)?)%", str(row.get("rules_primary", "")).lower())
-    if t and r and float(t.group(1)) == float(r.group(1)):
-        return float(t.group(1))
+    t = re.search(r"-T(N?)(\d+(?:\.\d+)?)$", str(row.get("ticker", "")))
+    if not t:
+        return math.nan
+    strike = float(t.group(2)) * (-1 if t.group(1) else 1)
+    num = r"more than\s+(-?\d+(?:\.\d+)?)\s*(?:%|percent)"
+    rules = str(row.get("rules_primary", "")).lower()
+    r = re.search(num, rules)
+    if r:
+        return strike if float(r.group(1)) == strike else math.nan
+    if "more than" in rules:  # broken template: fall back on the title
+        ti = re.search(num, str(row.get("title", "")).lower())
+        if ti and float(ti.group(1)) == strike:
+            return strike
     return math.nan
