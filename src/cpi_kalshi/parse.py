@@ -1,5 +1,10 @@
 """Turn raw Kalshi JSON into flat rows. Pure functions, so they can be tested offline."""
+import re
 from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+
+MONTHS = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
 
 
 def to_dollars(x):
@@ -28,7 +33,7 @@ def market_row(m):
         "close_time": m.get("close_time"),  # moment trading stops, around the release
         "settlement_ts": m.get("settlement_ts"),
         "volume": m.get("volume_fp"),
-        "expiration_value": m.get("expiration_value"),
+        "expiration_value": m.get("expiration_value"),  # the single-decimal CPI change that settled the market
         "rules_primary": m.get("rules_primary"),
     }
 
@@ -66,3 +71,27 @@ def snapshot(candles, target_ts, max_spread=0.10):
 def hours_before(close_time_iso, hours):
     t = parse_ts(close_time_iso)
     return int((t - timedelta(hours=hours)).replace(tzinfo=timezone.utc).timestamp())
+
+
+def event_month(event_ticker):
+    """'KXCPI-26SEP' or 'CPI-21AUG' -> Timestamp for the CPI month (2026-09-01)."""
+    m = re.search(r"-(\d{2})([A-Z]{3})$", event_ticker)
+    if not m:
+        return None
+    return pd.Timestamp(year=2000 + int(m.group(1)), month=MONTHS[m.group(2)], day=1)
+
+
+def contract_strike(row):
+    """Strike X for a 'CPI rises more than X%' contract, else NaN.
+    New-format contracts: strike_type == 'greater' with floor_strike.
+    Old-format contracts (2021-22) have no structured fields: read X from the ticker suffix (-T0.4) and
+    accept it only if the rules text says 'more than X%' with the same X."""
+    import math
+    st, fs = row.get("strike_type"), row.get("floor_strike")
+    if isinstance(st, str):
+        return float(fs) if st == "greater" and not pd.isna(fs) else math.nan
+    t = re.search(r"-T(-?\d+(?:\.\d+)?)$", str(row.get("ticker", "")))
+    r = re.search(r"more than\s+(-?\d+(?:\.\d+)?)%", str(row.get("rules_primary", "")).lower())
+    if t and r and float(t.group(1)) == float(r.group(1)):
+        return float(t.group(1))
+    return math.nan

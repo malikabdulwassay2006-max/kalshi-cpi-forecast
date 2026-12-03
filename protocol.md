@@ -21,3 +21,9 @@ Question: do forecasts built from free public macro data match or beat Kalshi's 
 
 ## Change log
 2026-12-02: Excluded the Oct 2025 and Nov 2025 releases. The BLS did not publish a comparable one-month CPI change for them because of the federal government shutdown, so there is no forecastable target. Decided before running any forecasts.
+
+## Change log (continued)
+- 2026-12-02 (decided AFTER seeing that 21 of 63 releases were being silently dropped, BEFORE seeing any scores for them):
+  1. Old-format Kalshi contracts (Jun 2021 - Nov 2022, 18 releases, 121 contracts, strike_type empty) are now included. Strike is read from the ticker (-T0.4) and accepted only if the rules text says "more than X%" with the same X. Same question as the newer "greater" contracts. Safety check: every scored contract's result must agree with the settled CPI value.
+  2. Dec 2025, Jan 2026 and Feb 2026 releases were dropped because the unpublished Oct 2025 CPI (and unemployment) left empty inputs. Those inputs are now filled with the per-month average change across the gap, identically for all models. Oct and Nov 2025 releases themselves remain excluded.
+  3. Known limitation: the weekly gas-price series has no point-in-time history before 2009-09-28, so models are trained from late 2009 and first forecast in Sep 2014.
